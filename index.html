@@ -208,6 +208,24 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pomo-log .rec .dur{margin-left:auto;font-size:12px;color:#2f9e62;background:#e8f6ee;padding:2px 9px;border-radius:6px;flex:none;font-weight:600}
 .pomo-tip{font-size:12px;color:#8b98b1;margin-top:14px;line-height:1.8;text-align:center}
 
+/* 习惯打卡 */
+.habit{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:16px 18px 14px;margin-bottom:14px}
+.habit .row{display:flex;align-items:center;gap:12px}
+.habit .dotc{width:11px;height:11px;border-radius:50%;flex:none}
+.habit .nm{font-size:14.5px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.habit .nm:hover{color:var(--blue)}
+.habit .stk{font-size:12px;color:#ef9428;background:#fff2e4;padding:3px 10px;border-radius:8px;font-weight:600;flex:none;white-space:nowrap}
+.habit .chk{width:38px;height:38px;border-radius:50%;border:2px solid #cfd9ea;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;color:#fff;transition:.15s}
+.habit .chk:hover{border-color:var(--green)}
+.habit .chk.on{background:var(--green);border-color:var(--green)}
+.habit .chk .i{width:18px;height:18px;stroke-width:2.6;opacity:0}
+.habit .chk.on .i{opacity:1}
+.habit .meta{font-size:11.5px;color:#98a4b8;margin-top:9px;display:flex;gap:16px;flex-wrap:wrap}
+.habit .heat{margin-top:12px;overflow-x:auto;padding-bottom:2px}
+.modal .colors{display:flex;gap:10px;margin-top:6px}
+.modal .colors i{width:26px;height:26px;border-radius:50%;cursor:pointer;border:3px solid transparent;display:inline-block;transition:.12s}
+.modal .colors i.on{border-color:#1e2b45;transform:scale(1.12)}
+
 /* 自动周报 */
 .rep-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .rep-head h4{font-size:18px;font-weight:800}
@@ -341,6 +359,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></symbol>
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
 <symbol id="i-pomo" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5v3.5M5.2 9.2 3.6 7.6M18.8 9.2l1.6-1.6"/></symbol>
+<symbol id="i-habit" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h12.5L15 8l2.5 4H5"/></symbol>
 </defs>
 </svg>
 
@@ -355,6 +374,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
       <a class="on" data-p="home"><svg class="i"><use href="#i-home"/></svg><span>日常工作台</span></a>
       <a data-p="tasks"><svg class="i"><use href="#i-task"/></svg><span>任务管理</span></a>
       <a data-p="focus"><svg class="i"><use href="#i-pomo"/></svg><span>专注模式</span></a>
+      <a data-p="habits"><svg class="i"><use href="#i-habit"/></svg><span>习惯打卡</span></a>
       <a data-p="report"><svg class="i"><use href="#i-doc"/></svg><span>自动周报</span></a>
       <a data-p="settings"><svg class="i"><use href="#i-gear"/></svg><span>系统设置</span></a>
     </nav>
@@ -531,6 +551,21 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
       </div>
     </section>
 
+    <!-- ============ 页面：习惯打卡 ============ -->
+    <section class="page" id="page-habits">
+      <div class="page-head">
+        <div>
+          <h1>习惯<em>打卡</em></h1>
+          <p>坚持每天的小事 · 连续天数和热力图帮你看到积累</p>
+        </div>
+        <div class="filters">
+          <span class="range" id="habitSum">今日 0/0</span>
+          <button class="add-btn" id="habitAdd" style="margin-left:6px"><svg class="i"><use href="#i-plus"/></svg>新建习惯</button>
+        </div>
+      </div>
+      <div id="habitList"></div>
+    </section>
+
     <!-- ============ 页面：系统设置 ============ -->
     <section class="page" id="page-settings">
       <div class="page-head">
@@ -560,10 +595,11 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
       <div class="card">
         <h3>关于</h3>
         <div class="set-tip" style="margin-top:12px">
-          个人日常工作台 v2.3 · 单文件离线应用，无需登录、无需网络。<br>
+          个人日常工作台 v2.4 · 单文件离线应用，无需登录、无需网络。<br>
           数据存储：当前浏览器的 localStorage，每人互不干扰。<br>
           专注模式：25 分钟专注 + 5 分钟休息，专注完成自动记录；计时过程中请勿刷新页面。<br>
           自动周报：基于真实数据一键生成本周/上周周报，可复制文本或导出 PNG 图片。<br>
+          习惯打卡：每日打卡记录连续天数，热力图展示近 12 周坚持情况。<br>
           安装到手机：iPhone 用 Safari 打开本页 → 分享 → 添加到主屏幕；Android 用 Chrome → 菜单 → 安装应用。安装后可全屏运行，断网也能打开。<br>
           统计与图表全部基于你的真实操作数据，从开始使用那天起积累。
         </div>
@@ -608,13 +644,17 @@ function makeDefault(){
     ],
     review:{k1:'',k2:'',k3:'',savedAt:null},
     pomo:[],
-    nextId:9
+    habits:[
+      {id:9,text:'每天喝够 8 杯水',c:'#2fbe72',createdAt:t,records:[]},
+      {id:10,text:'睡前阅读 20 分钟',c:'#8b7cf6',createdAt:t,records:[]}
+    ],
+    nextId:11
   };
 }
 function load(){
   try{
     var s=JSON.parse(localStorage.getItem(KEY));
-    if(s&&s.tasks){s.nextId=s.nextId||9;if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};if(!s.pomo)s.pomo=[];return s}
+    if(s&&s.tasks){s.nextId=s.nextId||9;if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};if(!s.pomo)s.pomo=[];if(!s.habits)s.habits=[];return s}
   }catch(e){}
   return makeDefault();
 }
@@ -1313,6 +1353,86 @@ Array.prototype.forEach.call(el('repWeek').querySelectorAll('button'),function(b
   };
 });
 
+/* ============ 习惯打卡 ============ */
+var HABITC=['#2fbe72','#2f7cf6','#ff9f43','#8b7cf6','#ff6b6b'];
+function habitStreak(h){
+  var set={};h.records.forEach(function(d){set[d]=1});
+  var n=0,d=new Date();
+  if(!set[dstr(d)])d.setDate(d.getDate()-1);
+  while(set[dstr(d)]){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function heatSvg(h){
+  var cell=12,gap=3,color=h.c||'#2fbe72';
+  var d=new Date(),dow=(d.getDay()+6)%7;
+  var start=new Date();start.setDate(d.getDate()-dow-77);
+  var set={},today=todayStr();
+  h.records.forEach(function(x){set[x]=1});
+  var cells='';
+  for(var col=0;col<12;col++){
+    for(var row=0;row<7;row++){
+      var dd=new Date(start);dd.setDate(start.getDate()+col*7+row);
+      var ds=dstr(dd);
+      if(ds>today)continue;
+      cells+='<rect x="'+(col*(cell+gap))+'" y="'+(row*(cell+gap))+'" width="'+cell+'" height="'+cell+'" rx="3" fill="'+(set[ds]?color:'#eef2f9')+'"'+(ds===today?' stroke="#1e2b45" stroke-width="1.2"':'')+'/>';
+    }
+  }
+  var w=12*(cell+gap)-gap,hh=7*(cell+gap)-gap;
+  return '<svg width="'+w+'" height="'+hh+'" viewBox="0 0 '+w+' '+hh+'">'+cells+'</svg>';
+}
+function renderHabits(){
+  var t=todayStr();
+  var doneN=state.habits.filter(function(h){return h.records.indexOf(t)>=0}).length;
+  el('habitSum').textContent='今日 '+doneN+' / '+state.habits.length;
+  el('habitList').innerHTML=state.habits.length?state.habits.map(function(h){
+    var st=habitStreak(h),done=h.records.indexOf(t)>=0;
+    return '<div class="habit" data-id="'+h.id+'"><div class="row"><span class="dotc" style="background:'+h.c+'"></span><span class="nm">'+esc(h.text)+'</span><span class="stk">连续 '+st+' 天</span><div class="chk'+(done?' on':'')+'" data-act="chk">'+icon('i-check')+'</div></div><div class="meta"><span>累计 '+h.records.length+' 次</span><span>自 '+esc(h.createdAt)+' 起</span><span>点名称可编辑</span></div><div class="heat">'+heatSvg(h)+'</div></div>';
+  }).join(''):'<div class="card"><div class="empty">还没有习惯<br>点右上角「新建习惯」定一个每天都要做的小事</div></div>';
+  Array.prototype.forEach.call(el('habitList').querySelectorAll('.habit'),function(node){
+    node.onclick=function(e){
+      var h=state.habits.filter(function(x){return x.id===+node.dataset.id})[0];
+      if(!h)return;
+      if(e.target.closest('.chk')){
+        var t2=todayStr(),i=h.records.indexOf(t2);
+        if(i>=0){h.records.splice(i,1);toast('今日打卡已取消')}
+        else{h.records.push(t2);toast('打卡成功，已连续 '+habitStreak(h)+' 天')}
+        save();renderHabits();
+      }else if(!e.target.closest('.heat')){
+        openHabitDialog(h);
+      }
+    };
+  });
+}
+function openHabitDialog(h){
+  var isNew=!h;
+  h=h||{text:'',c:HABITC[0]};
+  var sel=h.c||HABITC[0];
+  openDialog(
+    '<h3>'+(isNew?'新建习惯':'编辑习惯')+'</h3>'
+    +'<label>习惯名称</label><input id="hText" placeholder="例如：每天阅读 30 分钟" value="'+esc(h.text)+'">'
+    +'<label>标记颜色</label><div class="colors" id="hColors">'+HABITC.map(function(c){return '<i data-c="'+c+'" style="background:'+c+'" class="'+(c===sel?'on':'')+'"></i>'}).join('')+'</div>'
+    +'<div class="acts">'+(isNew?'':'<button class="dangerb" id="hDel">删除</button>')+'<button class="cancel" id="hCancel">取消</button><button class="confirm" id="hOk">'+(isNew?'添加习惯':'保存修改')+'</button></div>'
+  );
+  Array.prototype.forEach.call(el('hColors').querySelectorAll('i'),function(dot){
+    dot.onclick=function(){sel=dot.dataset.c;Array.prototype.forEach.call(el('hColors').querySelectorAll('i'),function(x){x.classList.remove('on')});dot.classList.add('on')};
+  });
+  el('hCancel').onclick=closeModal;
+  el('hOk').onclick=function(){
+    var txt=el('hText').value.trim();
+    if(!txt){toast('先写个习惯名称吧');return}
+    if(isNew){state.habits.push({id:state.nextId++,text:txt,c:sel,createdAt:todayStr(),records:[]});toast('习惯已添加，今天打个卡吧')}
+    else{h.text=txt;h.c=sel;toast('已保存修改')}
+    save();closeModal();renderHabits();
+  };
+  el('hText').addEventListener('keydown',function(e){if(e.key==='Enter')el('hOk').click()});
+  if(!isNew)el('hDel').onclick=function(){
+    if(!confirm('确定删除习惯「'+h.text+'」吗？打卡记录会一起删除。'))return;
+    state.habits=state.habits.filter(function(x){return x.id!==h.id});
+    save();closeModal();renderHabits();toast('习惯已删除');
+  };
+}
+el('habitAdd').onclick=function(){openHabitDialog(null)};
+
 /* ============ 页面切换 ============ */
 function go(p){
   Array.prototype.forEach.call(el('nav').querySelectorAll('a'),function(x){x.classList.toggle('on',x.dataset.p===p)});
@@ -1366,7 +1486,7 @@ el('importFile').onchange=function(){
     try{
       var s=JSON.parse(rd.result);
       if(!s||!s.tasks||!s.tasks.length)throw new Error('格式不对');
-      s.nextId=s.nextId||9;if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};if(!s.pomo)s.pomo=[];
+      s.nextId=s.nextId||9;if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};if(!s.pomo)s.pomo=[];if(!s.habits)s.habits=[];
       state=s;save();renderAll();toast('数据导入成功');
     }catch(e){toast('导入失败：不是有效的工作台备份文件')}
   };
@@ -1379,7 +1499,7 @@ el('resetBtn').onclick=function(){
 
 /* ============ 总渲染 ============ */
 function renderAll(){
-  renderStats();renderTrend();renderDonut();renderTodo();renderSched();renderGoals();renderMemos();renderReview();renderBell();renderPomo();renderReport();
+  renderStats();renderTrend();renderDonut();renderTodo();renderSched();renderGoals();renderMemos();renderReview();renderBell();renderPomo();renderReport();renderHabits();
 }
 el('rangeTxt').textContent=RANGE_DEF[curRange].from()+' ~ '+RANGE_DEF[curRange].to();
 renderAll();
