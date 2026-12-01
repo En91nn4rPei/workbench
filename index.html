@@ -122,6 +122,10 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .todo .item.done .tx{text-decoration:line-through;color:#aab5c7}
 .tag{font-size:11px;padding:2px 9px;border-radius:6px;flex:none}
 .todo .tm{font-size:12px;color:#98a4b8;width:42px;text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.dt2{font-size:11px;color:#98a4b8;flex:none;background:#f3f7fd;border-radius:5px;padding:2px 6px}
+.dt2.late{color:#e9635f;background:#fff0f0;font-weight:600}
+.sched-date{border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12px;color:#42516a;outline:0;background:#fff;cursor:pointer}
+.sched-date:focus{border-color:var(--blue)}
 .tag-work{background:#e8f6ee;color:#2f9e62}.tag-comm{background:#e9f2ff;color:#3b7bea}
 .tag-plan{background:#fff2e4;color:#ef9428}.tag-meet{background:#ffecec;color:#e9635f}
 .tag-doc{background:#f0edff;color:#8874e8}.tag-proj{background:#e7f4ff;color:#2f8fd6}
@@ -430,7 +434,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
           <div class="todo" id="todoList"></div>
         </div>
         <div class="card">
-          <div class="chart-head"><h3>今日日程安排</h3><button class="add-btn" id="schedAdd" style="margin-left:auto"><svg class="i"><use href="#i-plus"/></svg>添加日程</button></div>
+          <div class="chart-head"><h3 id="schedTitle">今日日程安排</h3><input type="date" class="sched-date" id="schedDateInp"><button class="add-btn" id="schedAdd" style="margin-left:auto"><svg class="i"><use href="#i-plus"/></svg>添加日程</button></div>
           <div class="sched" id="schedList"></div>
         </div>
       </section>
@@ -595,7 +599,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
       <div class="card">
         <h3>关于</h3>
         <div class="set-tip" style="margin-top:12px">
-          个人日常工作台 v2.4 · 单文件离线应用，无需登录、无需网络。<br>
+          个人日常工作台 v2.5 · 单文件离线应用，无需登录、无需网络。<br>
           数据存储：当前浏览器的 localStorage，每人互不干扰。<br>
           专注模式：25 分钟专注 + 5 分钟休息，专注完成自动记录；计时过程中请勿刷新页面。<br>
           自动周报：基于真实数据一键生成本周/上周周报，可复制文本或导出 PNG 图片。<br>
@@ -627,13 +631,13 @@ function makeDefault(){
   var t=todayStr();
   return {
     tasks:[
-      {id:1,text:'熟悉工作台：勾选、新建、编辑一条任务',tag:'计划',time:'10:00',done:false,createdAt:t,completedAt:null},
-      {id:2,text:'在「系统设置」导出一次数据备份',tag:'资料',time:'11:00',done:false,createdAt:t,completedAt:null},
-      {id:3,text:'把示例日程改成自己的真实安排',tag:'工作',time:'14:00',done:false,createdAt:t,completedAt:null}
+      {id:1,text:'熟悉工作台：勾选、新建、编辑一条任务',tag:'计划',time:'10:00',date:t,done:false,createdAt:t,completedAt:null},
+      {id:2,text:'在「系统设置」导出一次数据备份',tag:'资料',time:'11:00',date:t,done:false,createdAt:t,completedAt:null},
+      {id:3,text:'把示例日程改成自己的真实安排',tag:'工作',time:'14:00',date:t,done:false,createdAt:t,completedAt:null}
     ],
     schedules:[
-      {id:4,start:'09:00',end:'09:30',e:'示例：团队晨会',c:'#ff6b6b'},
-      {id:5,start:'14:00',end:'15:30',e:'示例：修改这条日程',c:'#4a90ff'}
+      {id:4,date:t,start:'09:00',end:'09:30',e:'示例：团队晨会',c:'#ff6b6b'},
+      {id:5,date:t,start:'14:00',end:'15:30',e:'示例：修改这条日程',c:'#4a90ff'}
     ],
     memos:[
       {id:6,text:'这是备忘，点文字勾选，点 × 删除',done:false}
@@ -654,7 +658,16 @@ function makeDefault(){
 function load(){
   try{
     var s=JSON.parse(localStorage.getItem(KEY));
-    if(s&&s.tasks){s.nextId=s.nextId||9;if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};if(!s.pomo)s.pomo=[];if(!s.habits)s.habits=[];return s}
+    if(s&&s.tasks){
+      s.nextId=s.nextId||9;
+      if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};
+      if(!s.pomo)s.pomo=[];
+      if(!s.habits)s.habits=[];
+      var td=todayStr();
+      (s.tasks||[]).forEach(function(t){if(!t.date)t.date=t.createdAt||td});
+      (s.schedules||[]).forEach(function(x){if(!x.date)x.date=td});
+      return s;
+    }
   }catch(e){}
   return makeDefault();
 }
@@ -702,7 +715,7 @@ function renderStats(){
   var from=RANGE_DEF[curRange].from(),to=RANGE_DEF[curRange].to();
   var undone=state.tasks.filter(function(t){return !t.done}).length;
   var created=tasksCreated(from,to), done=tasksDone(from,to);
-  var schedN=state.schedules.length;
+  var schedN=state.schedules.filter(function(x){return (x.date||todayStr())===todayStr()}).length;
   var memoN=state.memos.filter(function(m){return !m.done}).length;
   var goalAvg=state.goals.length?Math.round(state.goals.reduce(function(a,g){return a+g.pct},0)/state.goals.length):0;
   var rate=created?Math.round(done/created*100):0;
@@ -815,10 +828,14 @@ function renderDonut(){
 function sortTasks(list){
   return list.slice().sort(function(a,b){
     if(a.done!==b.done)return a.done?1:-1;
+    var da=a.date||a.createdAt||'',db=b.date||b.createdAt||'';
+    if(da!==db)return da<db?-1:1;
     return (a.time||'')<(b.time||'')?-1:1;
   });
 }
+function taskDate(t){return t.date||t.createdAt||todayStr()}
 function renderTaskInto(container,filterFn,kw){
+  var today=todayStr();
   var list=sortTasks(state.tasks.filter(function(t){
     if(filterFn&&!filterFn(t))return false;
     if(kw&&t.text.indexOf(kw)<0&&t.tag.indexOf(kw)<0)return false;
@@ -826,7 +843,8 @@ function renderTaskInto(container,filterFn,kw){
   }));
   if(!list.length){container.innerHTML='<div class="empty">没有匹配的任务<br>点右上角「新建任务」添加一条</div>';return}
   container.innerHTML=list.map(function(t){
-    return '<div class="item '+(t.done?'done':'')+'" data-id="'+t.id+'"><div class="cb" data-act="toggle">'+icon('i-check')+'</div><div class="tx">'+esc(t.text)+'</div><span class="tag '+(TAGC[t.tag]||'tag-work')+'">'+esc(t.tag)+'</span><span class="tm">'+esc(t.time)+'</span></div>';
+    var d=taskDate(t),late=d<today&&!t.done;
+    return '<div class="item '+(t.done?'done':'')+'" data-id="'+t.id+'"><div class="cb" data-act="toggle">'+icon('i-check')+'</div><div class="tx">'+esc(t.text)+'</div>'+(d!==today?'<span class="dt2'+(late?' late':'')+'" title="计划日期">'+esc(d.slice(5))+(late?' 逾期':'')+'</span>':'')+'<span class="tag '+(TAGC[t.tag]||'tag-work')+'">'+esc(t.tag)+'</span><span class="tm">'+esc(t.time)+'</span></div>';
   }).join('');
   Array.prototype.forEach.call(container.querySelectorAll('.item'),function(node){
     node.onclick=function(e){
@@ -842,7 +860,12 @@ function renderTaskInto(container,filterFn,kw){
     };
   });
 }
-function renderTodo(){renderTaskInto(el('todoList'),null,el('search').value.trim());el('todoBadge').textContent=state.tasks.filter(function(t){return !t.done}).length}
+function renderTodo(){
+  var today=todayStr();
+  /* 今日待办：计划日期是今天(或更早)的任务；未来日期的只在任务管理页显示 */
+  renderTaskInto(el('todoList'),function(t){return taskDate(t)<=today},el('search').value.trim());
+  el('todoBadge').textContent=state.tasks.filter(function(t){return !t.done&&taskDate(t)<=today}).length;
+}
 function renderTasksPage(){
   var f=taskFilter==='all'?null:(taskFilter==='todo'?function(t){return !t.done}:function(t){return t.done});
   renderTaskInto(el('taskList'),f,taskKw);
@@ -855,11 +878,12 @@ function tagOptions(sel){
 }
 function openTaskDialog(t){
   var isNew=!t;
-  t=t||{text:'',tag:'工作',time:'17:00'};
+  t=t||{text:'',tag:'工作',date:todayStr(),time:'17:00'};
   openDialog(
     '<h3>'+(isNew?'新建任务':'编辑任务')+'</h3>'
     +'<label>任务名称</label><input id="dText" placeholder="例如：整理项目周报" value="'+esc(t.text)+'">'
     +'<label>分类</label><select id="dTag">'+tagOptions(t.tag)+'</select>'
+    +'<label>计划日期（可以选未来的日子，提前安排）</label><input id="dDate" type="date" value="'+esc(taskDate(t))+'">'
     +'<label>计划时间</label><input id="dTime" type="time" value="'+esc(t.time||'17:00')+'">'
     +'<div class="acts">'+(isNew?'':'<button class="dangerb" id="dDel">删除</button>')+'<button class="cancel" id="dCancel">取消</button><button class="confirm" id="dOk">'+(isNew?'添加任务':'保存修改')+'</button></div>'
   );
@@ -867,11 +891,12 @@ function openTaskDialog(t){
   el('dOk').onclick=function(){
     var txt=el('dText').value.trim();
     if(!txt){toast('先写个任务名称吧');return}
+    var nd=el('dDate').value||todayStr();
     if(isNew){
-      state.tasks.push({id:state.nextId++,text:txt,tag:el('dTag').value,time:el('dTime').value||'17:00',done:false,createdAt:todayStr(),completedAt:null});
-      toast('任务已添加');
+      state.tasks.push({id:state.nextId++,text:txt,tag:el('dTag').value,date:nd,time:el('dTime').value||'17:00',done:false,createdAt:todayStr(),completedAt:null});
+      toast(nd===todayStr()?'任务已添加':'已安排到 '+nd.slice(5));
     }else{
-      t.text=txt;t.tag=el('dTag').value;t.time=el('dTime').value||'17:00';
+      t.text=txt;t.tag=el('dTag').value;t.date=nd;t.time=el('dTime').value||'17:00';
       toast('已保存修改');
     }
     save();closeModal();renderAll();
@@ -884,12 +909,15 @@ function openTaskDialog(t){
   };
 }
 
-/* ============ 日程 ============ */
+/* ============ 日程（支持按日期查看 / 提前创建） ============ */
+var schedDate=todayStr();
 function renderSched(){
-  var list=state.schedules.slice().sort(function(a,b){return a.start<b.start?-1:1});
+  var list=state.schedules.filter(function(x){return (x.date||todayStr())===schedDate})
+    .slice().sort(function(a,b){return a.start<b.start?-1:1});
+  el('schedTitle').textContent=schedDate===todayStr()?'今日日程安排':schedDate.slice(5).replace('-','/')+' 日程安排';
   el('schedList').innerHTML=list.length?list.map(function(x){
     return '<div class="s"><span class="dot" style="color:'+x.c+';background:'+x.c+'"></span><span class="hh">'+esc(x.start+' - '+x.end)+'</span><span class="ev">'+esc(x.e)+'</span><button class="del" data-id="'+x.id+'" title="删除">×</button></div>';
-  }).join(''):'<div class="empty">今天还没有安排<br>点右上角「添加日程」规划一天</div>';
+  }).join(''):'<div class="empty">'+(schedDate===todayStr()?'今天':'这一天')+'还没有安排<br>点右上角「添加日程」规划一天</div>';
   Array.prototype.forEach.call(el('schedList').querySelectorAll('.del'),function(btn){
     btn.onclick=function(){
       state.schedules=state.schedules.filter(function(x){return x.id!==+btn.dataset.id});
@@ -901,6 +929,7 @@ var schedCi=0;
 function openSchedDialog(){
   openDialog(
     '<h3>添加日程</h3>'
+    +'<label>日期（可以选未来的日子，提前安排）</label><input id="sDate" type="date" value="'+schedDate+'">'
     +'<label>开始时间</label><input id="sStart" type="time" value="09:00">'
     +'<label>结束时间</label><input id="sEnd" type="time" value="10:00">'
     +'<label>事项内容</label><input id="sText" placeholder="例如：需求评审会">'
@@ -910,8 +939,10 @@ function openSchedDialog(){
   el('sOk').onclick=function(){
     var txt=el('sText').value.trim();
     if(!txt){toast('写一下日程内容吧');return}
-    state.schedules.push({id:state.nextId++,start:el('sStart').value||'09:00',end:el('sEnd').value||'10:00',e:txt,c:SCHEC[schedCi++%SCHEC.length]});
-    save();closeModal();renderSched();renderStats();toast('日程已添加');
+    var nd=el('sDate').value||todayStr();
+    state.schedules.push({id:state.nextId++,date:nd,start:el('sStart').value||'09:00',end:el('sEnd').value||'10:00',e:txt,c:SCHEC[schedCi++%SCHEC.length]});
+    schedDate=nd;
+    save();closeModal();renderSched();renderStats();toast(nd===todayStr()?'日程已添加':'已安排到 '+nd.slice(5));
   };
   el('sText').addEventListener('keydown',function(e){if(e.key==='Enter')el('sOk').click()});
 }
@@ -1457,6 +1488,8 @@ el('timeSel').onchange=function(){renderDonut()};
 el('addBtn').onclick=function(){openTaskDialog(null)};
 el('taskAdd').onclick=function(){openTaskDialog(null)};
 el('schedAdd').onclick=openSchedDialog;
+el('schedDateInp').value=schedDate;
+el('schedDateInp').onchange=function(){schedDate=this.value||todayStr();renderSched()};
 el('goalAdd').onclick=openGoalNew;
 el('memoAdd').onclick=addMemo;
 el('memoInput').addEventListener('keydown',function(e){if(e.key==='Enter')addMemo()});
@@ -1487,6 +1520,7 @@ el('importFile').onchange=function(){
       var s=JSON.parse(rd.result);
       if(!s||!s.tasks||!s.tasks.length)throw new Error('格式不对');
       s.nextId=s.nextId||9;if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};if(!s.pomo)s.pomo=[];if(!s.habits)s.habits=[];
+      var td=todayStr();(s.tasks||[]).forEach(function(t){if(!t.date)t.date=t.createdAt||td});(s.schedules||[]).forEach(function(x){if(!x.date)x.date=td});
       state=s;save();renderAll();toast('数据导入成功');
     }catch(e){toast('导入失败：不是有效的工作台备份文件')}
   };
