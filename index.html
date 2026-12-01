@@ -211,6 +211,16 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pomo-log .rec .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pomo-log .rec .dur{margin-left:auto;font-size:12px;color:#2f9e62;background:#e8f6ee;padding:2px 9px;border-radius:6px;flex:none;font-weight:600}
 .pomo-tip{font-size:12px;color:#8b98b1;margin-top:14px;line-height:1.8;text-align:center}
+.noise-row{display:flex;gap:8px;align-items:center;margin-top:2px}
+.noise-row .nlb{font-size:12px;color:#8b98b1;flex:none}
+.noise-row button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 14px;font-size:12px;color:#66748c;cursor:pointer;transition:.15s}
+.noise-row button:hover{border-color:var(--blue);color:var(--blue-deep)}
+.noise-row button.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.goal-row{margin-top:14px;padding-top:12px;border-top:1px dashed #eef2f9}
+.goal-row .gtop{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#4a5870;margin-bottom:7px}
+.goal-row .gtop b{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12px;color:#6b7890}
+.goal-row .gedit{font-size:12px;color:var(--muted);cursor:pointer}
+.goal-row .gedit:hover{color:var(--blue)}
 
 /* 习惯打卡 */
 .habit{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:16px 18px 14px;margin-bottom:14px}
@@ -521,6 +531,13 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
               <button id="pomoSkip">跳过</button>
               <button id="pomoReset">重置</button>
             </div>
+            <div class="noise-row" id="noiseRow">
+              <span class="nlb">背景音</span>
+              <button data-n="" class="on">无</button>
+              <button data-n="rain">雨声</button>
+              <button data-n="white">白噪</button>
+              <button data-n="brown">深空</button>
+            </div>
           </div>
           <div class="pomo-tip">专注进行中请勿关闭或刷新页面，完成后自动记入右侧统计。<br>中途跳过不计入记录。</div>
         </div>
@@ -530,6 +547,10 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
             <div class="b"><div class="n" id="pSumTodayN">0</div><div class="lb">今日番茄</div></div>
             <div class="b"><div class="n" id="pSumTodayM">0</div><div class="lb">今日分钟</div></div>
             <div class="b"><div class="n" id="pSumAllM">0</div><div class="lb">累计分钟</div></div>
+          </div>
+          <div class="goal-row">
+            <div class="gtop"><span>今日专注目标</span><b id="pGoalTxt">0 / 60 分钟</b><span class="gedit" id="pGoalEdit">编辑</span></div>
+            <div class="pbar mid"><i id="pGoalBar" style="width:0%"></i></div>
           </div>
           <div class="pomo-log" id="pomoLog"></div>
         </div>
@@ -599,7 +620,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
       <div class="card">
         <h3>关于</h3>
         <div class="set-tip" style="margin-top:12px">
-          个人日常工作台 v2.5 · 单文件离线应用，无需登录、无需网络。<br>
+          个人日常工作台 v2.6 · 单文件离线应用，无需登录、无需网络。<br>
           数据存储：当前浏览器的 localStorage，每人互不干扰。<br>
           专注模式：25 分钟专注 + 5 分钟休息，专注完成自动记录；计时过程中请勿刷新页面。<br>
           自动周报：基于真实数据一键生成本周/上周周报，可复制文本或导出 PNG 图片。<br>
@@ -648,6 +669,7 @@ function makeDefault(){
     ],
     review:{k1:'',k2:'',k3:'',savedAt:null},
     pomo:[],
+    pomoGoal:60,
     habits:[
       {id:9,text:'每天喝够 8 杯水',c:'#2fbe72',createdAt:t,records:[]},
       {id:10,text:'睡前阅读 20 分钟',c:'#8b7cf6',createdAt:t,records:[]}
@@ -661,8 +683,7 @@ function load(){
     if(s&&s.tasks){
       s.nextId=s.nextId||9;
       if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};
-      if(!s.pomo)s.pomo=[];
-      if(!s.habits)s.habits=[];
+      if(!s.pomo)s.pomo=[];if(!s.habits)s.habits=[];if(!s.pomoGoal)s.pomoGoal=60;
       var td=todayStr();
       (s.tasks||[]).forEach(function(t){if(!t.date)t.date=t.createdAt||td});
       (s.schedules||[]).forEach(function(x){if(!x.date)x.date=td});
@@ -1048,7 +1069,48 @@ el('bell').onclick=function(){toast('还有 '+state.tasks.filter(function(t){ret
 
 /* ============ 专注模式（番茄钟，真实记录） ============ */
 var pomoDur=25,POMO_BREAK=5;
-var pomo={phase:'focus',running:false,left:25*60,total:25*60,iv:null,taskText:'',stTime:''};
+var pomo={phase:'focus',running:false,left:25*60,total:25*60,iv:null,taskText:'',taskId:0,stTime:''};
+/* 背景音（纯 WebAudio 生成，无音频文件） */
+var pomoNoise=null,pomoNoiseSel='';
+function pomoNoiseStart(type){
+  pomoNoiseStop();
+  try{
+    var Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+    var ctx=new Ctx();
+    var len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0),last=0;
+    for(var i=0;i<len;i++){
+      var w=Math.random()*2-1;
+      if(type==='brown'){last=(last+0.02*w)/1.02;d[i]=last*3.2}
+      else{d[i]=w*0.6}
+    }
+    var src=ctx.createBufferSource();src.buffer=buf;src.loop=true;
+    var g=ctx.createGain();g.gain.value=type==='white'?0.18:0.5;
+    if(type==='rain'){
+      var hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=400;
+      var lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1200;
+      src.connect(hp);hp.connect(lp);lp.connect(g);
+    }else if(type==='brown'){
+      var lp2=ctx.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=500;
+      src.connect(lp2);lp2.connect(g);
+    }else{
+      var lp3=ctx.createBiquadFilter();lp3.type='lowpass';lp3.frequency.value=2000;
+      src.connect(lp3);lp3.connect(g);
+    }
+    g.connect(ctx.destination);src.start();
+    pomoNoise={ctx:ctx,src:src};
+  }catch(e){}
+}
+function pomoNoiseStop(){
+  if(pomoNoise){try{pomoNoise.src.stop();pomoNoise.ctx.close()}catch(e){}pomoNoise=null}
+}
+function pomoNoiseUpdate(){
+  if(pomo.running&&pomo.phase==='focus'&&pomoNoiseSel)pomoNoiseStart(pomoNoiseSel);
+  else pomoNoiseStop();
+}
+function pomoGoalHit(mins){
+  var done=state.pomo.filter(function(r){return r.date===todayStr()}).reduce(function(a,r){return a+r.min},0);
+  return done>=state.pomoGoal&&mins>0;
+}
 function pomoBeep(n){
   try{
     var Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
@@ -1105,6 +1167,9 @@ function renderPomo(){
   el('pSumTodayN').textContent=today.length;
   el('pSumTodayM').textContent=today.reduce(function(a,r){return a+r.min},0);
   el('pSumAllM').textContent=state.pomo.reduce(function(a,r){return a+r.min},0);
+  var gm=state.pomoGoal||60,dm=today.reduce(function(a,r){return a+r.min},0);
+  el('pGoalTxt').textContent=dm+' / '+gm+' 分钟'+(dm>=gm?' · 达成 🎉':'');
+  el('pGoalBar').style.width=Math.min(100,Math.round(dm/gm*100))+'%';
   var list=today.slice().reverse();
   el('pomoLog').innerHTML=list.length?list.map(function(r){
     return '<div class="rec"><span class="tm2">'+esc(r.st)+'</span><span class="tx">'+esc(r.task||'自由专注')+'</span><span class="dur">'+r.min+' 分钟</span></div>';
@@ -1123,31 +1188,42 @@ function pomoToggle(){
       var d=new Date();
       pomo.stTime=pad(d.getHours())+':'+pad(d.getMinutes());
       pomo.taskText=pomoCurTask();
+      pomo.taskId=+el('pomoTask').value||0;
     }
     pomo.running=true;
     pomo.iv=setInterval(pomoTick,1000);
   }
+  pomoNoiseUpdate();
   drawPomo();
 }
 function pomoFinish(){
   clearInterval(pomo.iv);pomo.running=false;
+  pomoNoiseStop();
   if(pomo.phase==='focus'){
     var mins=Math.round(pomo.total/60);
     state.pomo.push({id:state.nextId++,date:todayStr(),st:pomo.stTime||'--:--',min:mins,task:pomo.taskText});
+    /* 自动勾掉绑定的待办任务 */
+    var msg='专注完成！+'+mins+' 分钟，休息一下吧';
+    if(pomo.taskId){
+      var t=state.tasks.filter(function(x){return x.id===pomo.taskId&&!x.done})[0];
+      if(t){t.done=true;t.completedAt=todayStr();msg+=' 「'+(t.text.length>10?t.text.slice(0,10)+'…':t.text)+'」已自动勾掉'}
+    }
+    if(pomoGoalHit(mins))msg='今日专注目标达成！🎉 '+msg;
     save();
     pomoBeep(2);
-    toast('专注完成！+'+mins+' 分钟，休息一下吧');
+    toast(msg);
     pomo.phase='break';pomo.total=pomo.left=POMO_BREAK*60;
     pomo.running=true;pomo.iv=setInterval(pomoTick,1000);
   }else{
     pomoBeep(1);
     toast('休息结束，开始新一轮专注吧');
-    pomo.phase='focus';pomo.total=pomo.left=pomoDur*60;pomo.taskText='';
+    pomo.phase='focus';pomo.total=pomo.left=pomoDur*60;pomo.taskText='';pomo.taskId=0;
   }
-  renderPomo();renderStats();
+  renderAll();
 }
 function pomoSkip(){
   clearInterval(pomo.iv);pomo.running=false;
+  pomoNoiseStop();
   if(pomo.phase==='focus'){
     if(pomo.left===pomo.total){toast('还没开始，无需跳过');drawPomo();return}
     pomo.phase='break';pomo.total=pomo.left=POMO_BREAK*60;
@@ -1160,13 +1236,35 @@ function pomoSkip(){
 }
 function pomoReset(){
   clearInterval(pomo.iv);pomo.running=false;
-  pomo.phase='focus';pomo.total=pomo.left=pomoDur*60;pomo.taskText='';
+  pomoNoiseStop();
+  pomo.phase='focus';pomo.total=pomo.left=pomoDur*60;pomo.taskText='';pomo.taskId=0;
   renderPomo();
 }
 el('pomoStart').onclick=pomoToggle;
 el('pomoSkip').onclick=pomoSkip;
 el('pomoReset').onclick=pomoReset;
 el('pomoTask').onchange=function(){drawPomo()};
+Array.prototype.forEach.call(el('noiseRow').querySelectorAll('button'),function(btn){
+  btn.onclick=function(){
+    Array.prototype.forEach.call(el('noiseRow').querySelectorAll('button'),function(b){b.classList.remove('on')});
+    btn.classList.add('on');
+    pomoNoiseSel=btn.dataset.n;
+    pomoNoiseUpdate();
+    if(pomoNoiseSel&&!pomo.running)toast('背景音将在开始专注后播放');
+  };
+});
+el('pGoalEdit').onclick=function(){
+  openDialog(
+    '<h3>今日专注目标</h3>'
+    +'<label>每天目标专注分钟数</label><input id="pgMin" type="number" min="10" max="600" step="5" value="'+(state.pomoGoal||60)+'">'
+    +'<div class="acts"><button class="cancel" id="pgCancel">取消</button><button class="confirm" id="pgOk">保存</button></div>'
+  );
+  el('pgCancel').onclick=closeModal;
+  el('pgOk').onclick=function(){
+    var v=Math.max(10,Math.min(600,+el('pgMin').value||60));
+    state.pomoGoal=v;save();renderPomo();closeModal();toast('目标已更新为每天 '+v+' 分钟');
+  };
+};
 Array.prototype.forEach.call(el('pomoDurs').querySelectorAll('button'),function(btn){
   btn.onclick=function(){
     Array.prototype.forEach.call(el('pomoDurs').querySelectorAll('button'),function(b){b.classList.remove('on')});
@@ -1519,7 +1617,7 @@ el('importFile').onchange=function(){
     try{
       var s=JSON.parse(rd.result);
       if(!s||!s.tasks||!s.tasks.length)throw new Error('格式不对');
-      s.nextId=s.nextId||9;if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};if(!s.pomo)s.pomo=[];if(!s.habits)s.habits=[];
+      s.nextId=s.nextId||9;if(!s.review)s.review={k1:'',k2:'',k3:'',savedAt:null};if(!s.pomo)s.pomo=[];if(!s.habits)s.habits=[];if(!s.pomoGoal)s.pomoGoal=60;
       var td=todayStr();(s.tasks||[]).forEach(function(t){if(!t.date)t.date=t.createdAt||td});(s.schedules||[]).forEach(function(x){if(!x.date)x.date=td});
       state=s;save();renderAll();toast('数据导入成功');
     }catch(e){toast('导入失败：不是有效的工作台备份文件')}
