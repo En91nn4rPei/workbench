@@ -126,6 +126,25 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .dt2.late{color:#e9635f;background:#fff0f0;font-weight:600}
 .sched-date{border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12px;color:#42516a;outline:0;background:#fff;cursor:pointer}
 .sched-date:focus{border-color:var(--blue)}
+
+/* 四象限 */
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.quad .qq{border:1px solid var(--line);border-radius:12px;padding:12px;min-height:110px}
+.quad .qq h4{font-size:12.5px;margin-bottom:8px;display:flex;align-items:center;gap:6px;font-weight:700}
+.quad .qq h4 i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.quad .qq .cnt{margin-left:auto;font-size:11px;color:#8b98b1;font-weight:400}
+.quad .qi{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12.5px;color:#3a4760;cursor:pointer;border-bottom:1px dashed #f0f4fb}
+.quad .qi:last-child{border-bottom:0}
+.quad .qi:hover{color:var(--blue-deep)}
+.quad .qi .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quad .qi .tm{font-size:11px;color:#98a4b8;flex:none;font-variant-numeric:tabular-nums}
+.quad .q1{background:#fff0f0;border-color:#ffd9d9}.quad .q1 h4{color:#e9635f}
+.quad .q2{background:#eaf2ff;border-color:#d5e6ff}.quad .q2 h4{color:#2f7cf6}
+.quad .q3{background:#fff7e8;border-color:#ffe8c2}.quad .q3 h4{color:#ef9428}
+.quad .q4{background:#f6f8fb;border-color:#e4e9f2}.quad .q4 h4{color:#8b98b1}
+.qchk{display:flex;gap:18px}
+.qchk label{display:flex;align-items:center;gap:6px;font-size:13px;color:#3a4760;cursor:pointer;margin:2px 0 0;font-weight:400}
+.qchk input{width:auto;margin:0}
 .tag-work{background:#e8f6ee;color:#2f9e62}.tag-comm{background:#e9f2ff;color:#3b7bea}
 .tag-plan{background:#fff2e4;color:#ef9428}.tag-meet{background:#ffecec;color:#e9635f}
 .tag-doc{background:#f0edff;color:#8874e8}.tag-proj{background:#e7f4ff;color:#2f8fd6}
@@ -496,6 +515,13 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
         </div>
         <div class="todo" id="taskList"></div>
       </div>
+      <div class="card" style="margin-top:16px">
+        <div class="todo-head">
+          <h3>任务四象限</h3><span class="badge" id="quadBadge">0</span>
+          <span class="more">只显示未完成任务 · 点任务可编辑</span>
+        </div>
+        <div class="quad" id="quadGrid"></div>
+      </div>
     </section>
 
     <!-- ============ 页面：专注模式 ============ -->
@@ -620,7 +646,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
       <div class="card">
         <h3>关于</h3>
         <div class="set-tip" style="margin-top:12px">
-          个人日常工作台 v2.6 · 单文件离线应用，无需登录、无需网络。<br>
+          个人日常工作台 v2.7 · 单文件离线应用，无需登录、无需网络。<br>
           数据存储：当前浏览器的 localStorage，每人互不干扰。<br>
           专注模式：25 分钟专注 + 5 分钟休息，专注完成自动记录；计时过程中请勿刷新页面。<br>
           自动周报：基于真实数据一键生成本周/上周周报，可复制文本或导出 PNG 图片。<br>
@@ -891,6 +917,37 @@ function renderTasksPage(){
   var f=taskFilter==='all'?null:(taskFilter==='todo'?function(t){return !t.done}:function(t){return t.done});
   renderTaskInto(el('taskList'),f,taskKw);
   el('taskBadge').textContent=state.tasks.length;
+  renderQuad();
+}
+
+/* ============ 任务四象限（重要 × 紧急） ============ */
+function renderQuad(){
+  var qs=[
+    {k:'q1',c:'#e9635f',t:'重要且紧急 · 立即做',f:function(t){return t.imp&&t.urg}},
+    {k:'q2',c:'#2f7cf6',t:'重要不紧急 · 计划做',f:function(t){return t.imp&&!t.urg}},
+    {k:'q3',c:'#ef9428',t:'紧急不重要 · 尽量少做',f:function(t){return !t.imp&&t.urg}},
+    {k:'q4',c:'#8b98b1',t:'不重要不紧急 · 有空再做',f:function(t){return !t.imp&&!t.urg}}
+  ];
+  var undone=state.tasks.filter(function(t){return !t.done});
+  var total=0;
+  el('quadGrid').innerHTML=qs.map(function(q){
+    var list=sortTasks(undone.filter(q.f));
+    total+=list.length;
+    var inner=list.length
+      ?list.slice(0,6).map(function(t){
+        return '<div class="qi" data-id="'+t.id+'"><span class="tx">'+esc(t.text)+'</span>'+(taskDate(t)!==todayStr()?'<span class="tm">'+esc(taskDate(t).slice(5))+'</span>':'')+'<span class="tm">'+esc(t.time)+'</span></div>';
+      }).join('')
+      +(list.length>6?'<div class="qi" style="cursor:default;color:#98a4b8;border-bottom:0">还有 '+(list.length-6)+' 项…</div>':'')
+      :'<div class="qi" style="cursor:default;color:#a3aec0;border-bottom:0">暂无任务，编辑任务时可勾选「重要 / 紧急」</div>';
+    return '<div class="qq '+q.k+'"><h4><i style="background:'+q.c+'"></i>'+q.t+'<span class="cnt">'+list.length+'</span></h4>'+inner+'</div>';
+  }).join('');
+  el('quadBadge').textContent=total;
+  Array.prototype.forEach.call(el('quadGrid').querySelectorAll('.qi[data-id]'),function(node){
+    node.onclick=function(){
+      var t=state.tasks.filter(function(x){return x.id===+node.dataset.id})[0];
+      if(t)openTaskDialog(t);
+    };
+  });
 }
 
 /* ============ 任务弹窗（新建 / 编辑 / 删除） ============ */
@@ -899,11 +956,12 @@ function tagOptions(sel){
 }
 function openTaskDialog(t){
   var isNew=!t;
-  t=t||{text:'',tag:'工作',date:todayStr(),time:'17:00'};
+  t=t||{text:'',tag:'工作',date:todayStr(),time:'17:00',imp:false,urg:false};
   openDialog(
     '<h3>'+(isNew?'新建任务':'编辑任务')+'</h3>'
     +'<label>任务名称</label><input id="dText" placeholder="例如：整理项目周报" value="'+esc(t.text)+'">'
     +'<label>分类</label><select id="dTag">'+tagOptions(t.tag)+'</select>'
+    +'<label>优先级（勾选后进入任务管理页的四象限矩阵）</label><div class="qchk"><label><input type="checkbox" id="dImp"'+(t.imp?' checked':'')+'> 重要</label><label><input type="checkbox" id="dUrg"'+(t.urg?' checked':'')+'> 紧急</label></div>'
     +'<label>计划日期（可以选未来的日子，提前安排）</label><input id="dDate" type="date" value="'+esc(taskDate(t))+'">'
     +'<label>计划时间</label><input id="dTime" type="time" value="'+esc(t.time||'17:00')+'">'
     +'<div class="acts">'+(isNew?'':'<button class="dangerb" id="dDel">删除</button>')+'<button class="cancel" id="dCancel">取消</button><button class="confirm" id="dOk">'+(isNew?'添加任务':'保存修改')+'</button></div>'
@@ -913,11 +971,12 @@ function openTaskDialog(t){
     var txt=el('dText').value.trim();
     if(!txt){toast('先写个任务名称吧');return}
     var nd=el('dDate').value||todayStr();
+    var imp=el('dImp').checked,urg=el('dUrg').checked;
     if(isNew){
-      state.tasks.push({id:state.nextId++,text:txt,tag:el('dTag').value,date:nd,time:el('dTime').value||'17:00',done:false,createdAt:todayStr(),completedAt:null});
+      state.tasks.push({id:state.nextId++,text:txt,tag:el('dTag').value,date:nd,time:el('dTime').value||'17:00',imp:imp,urg:urg,done:false,createdAt:todayStr(),completedAt:null});
       toast(nd===todayStr()?'任务已添加':'已安排到 '+nd.slice(5));
     }else{
-      t.text=txt;t.tag=el('dTag').value;t.date=nd;t.time=el('dTime').value||'17:00';
+      t.text=txt;t.tag=el('dTag').value;t.date=nd;t.time=el('dTime').value||'17:00';t.imp=imp;t.urg=urg;
       toast('已保存修改');
     }
     save();closeModal();renderAll();
